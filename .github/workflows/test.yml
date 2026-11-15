@@ -38,7 +38,7 @@ jobs:
           version: ${{ matrix.emacs_version }}
 
       - name: Setup Keg
-        uses: conao3/setup-keg@master
+        uses: conao3/setup-keg@v2.0.0
 
       - name: Run tests
         if: ${{ !matrix.allow_failure }}
