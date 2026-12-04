@@ -29,6 +29,7 @@
 ;;; Code:
 
 (require 'ox-gfm)
+(eval-when-compile (require 'rx))
 
 (defgroup ox-deck nil
   "Export markdown for deck from `org-mode' document.
@@ -56,21 +57,38 @@ deck: https://github.com/k1LoW/deck"
     (src-block . ox-deck--code-block)
     (table . ox-deck--table)
     (verbatim . ox-deck--verbatim))
-  :filters-alist '((:filter-final-output . ox-deck--final-newline)))
+  :filters-alist '((:filter-parse-tree . ox-deck--trim-table-rules)
+                   (:filter-final-output . ox-deck--final-newline)))
 
 
 ;;; Transform functions
 
 (defun org-deck-headline (headline contents info)
   "Transcode HEADLINE and CONTENTS using export options in INFO."
-  (if (= 1 (org-export-get-relative-level headline info))
-      (let* ((slide-info (org-combine-plists info '(:md-headline-style atx
-                                                   :md-toplevel-hlevel 1)))
-             (output (org-md-headline headline contents slide-info)))
-        (plist-put info :internal-references
-                   (plist-get slide-info :internal-references))
-        (when output (concat "---\n\n" (string-remove-prefix "\n" output))))
-    (org-md-headline headline contents info)))
+  (let* ((slidep (= 1 (org-export-get-relative-level headline info)))
+         (headline-info
+          (if slidep
+              (org-combine-plists info '(:md-headline-style atx :md-toplevel-hlevel 1))
+            info))
+         (output (org-md-headline headline contents headline-info)))
+    (when slidep
+      (plist-put info :internal-references
+                 (plist-get headline-info :internal-references)))
+    (when output
+      (setq output (ox-deck--escape-heading-hashes output))
+      (if slidep
+          (concat "---\n\n" (string-remove-prefix "\n" output))
+        output))))
+
+(defun ox-deck--escape-heading-hashes (output)
+  "Protect literal trailing hashes in the ATX heading in OUTPUT."
+  (if (string-match
+       (rx string-start "\n" (? "<a id=\"" (+ nonl) "\"></a>\n\n")
+           (+ "#") (+ blank) (? (* nonl) blank)
+           (group (+ "#")) (* blank) "\n\n")
+       output)
+      (replace-match (concat "\\" (match-string 1 output)) t t output 1)
+    output))
 
 (defun ox-deck--inner-template (contents info)
   "Format slide CONTENTS and apply the GFM options in INFO."
@@ -98,17 +116,29 @@ deck: https://github.com/k1LoW/deck"
   "Render a thematic break within a slide."
   "***")
 
+(defun ox-deck--trim-table-rules (tree _backend info)
+  "Remove leading table rules from TREE before GFM export with INFO."
+  (org-element-map tree 'table
+    (lambda (table)
+      (let ((row (car (org-element-contents table))))
+        (while (eq (org-element-property :type row) 'rule)
+          (org-element-extract-element row)
+          (setq row (car (org-element-contents table))))))
+    info)
+  tree)
+
 (defun ox-deck--table (table contents info)
   "Transcode TABLE and CONTENTS using export options in INFO."
-  (let* ((rows (org-element-map table 'table-row #'identity info))
-         (output (org-gfm-table table contents info)))
-    (if (and (cdr rows)
-             (not (eq (org-element-property :type (cadr rows)) 'rule)))
-        (let ((columns (cdr (org-export-table-dimensions table info))))
-          (concat "|" (apply #'concat (make-list columns "     |")) "\n"
-                  "|" (apply #'concat (make-list columns " --- |")) "\n"
-                  output))
-      output)))
+  (let ((rows (org-element-map table 'table-row #'identity info)))
+    (when rows
+      (let ((output (org-gfm-table table contents info)))
+        (if (and (cdr rows)
+                 (not (eq (org-element-property :type (cadr rows)) 'rule)))
+            (let ((columns (cdr (org-export-table-dimensions table info))))
+              (concat "|" (apply #'concat (make-list columns "     |")) "\n"
+                      "|" (apply #'concat (make-list columns " --- |")) "\n"
+                      output))
+          output)))))
 
 (defun ox-deck--backticks (text minimum)
   "Return a backtick run longer than any in TEXT, with length at least MINIMUM."

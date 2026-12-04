@@ -84,6 +84,20 @@
                  "^| +| +|\n| --- | --- |\n| x +| 1 +|\n| y +| 2 +|$")))
      '(t t t t))))
 
+(cort-deftest ox-deck-test-heading-hashes
+  '((:equal
+     (org-export-string-as
+      "* C# demo #\n** ###\nKeep this #\n\n#+begin_example\n# code #\n#+end_example\n"
+      'deckmd)
+     "# C# demo \\#\n\n\n## \\###\n\nKeep this #\n\n```\n# code #\n```\n")))
+
+(cort-deftest ox-deck-test-ruled-table
+  '((:equal
+     (org-export-string-as
+      "* Table\n|----+---|\n| Name | V |\n|------+---|\n| x | 1 |\n\n|----|\n"
+      'deckmd)
+     "# Table\n\n| Name | V |\n|---- |--- |\n| x    | 1 |\n")))
+
 (cort-deftest ox-deck-test-export-entry-points
   '((:equal
      (let ((directory (make-temp-file "ox-deck-test-" t))
@@ -97,14 +111,22 @@
                    buffer-file-coding-system 'utf-8-unix)
              (insert "* 日本語\n** Subtitle\n")
              (setq export-buffer (org-deck-export-as-markdown))
-             (let ((output (org-deck-export-to-markdown)))
-               (list (with-current-buffer export-buffer (buffer-string))
-                     (with-temp-buffer
-                       (insert-file-contents output)
-                       (buffer-string)))))
+             (let* ((output (org-deck-export-to-markdown))
+                    (initial (with-temp-buffer
+                               (insert-file-contents output)
+                               (buffer-string)))
+                    (initial-buffer (with-current-buffer export-buffer
+                                      (buffer-string))))
+               (erase-buffer)
+               (list initial initial-buffer
+                     (eq export-buffer (org-deck-export-as-markdown))
+                     (with-current-buffer export-buffer (buffer-string))
+                     (progn
+                       (org-deck-export-to-markdown)
+                       (file-attribute-size (file-attributes output))))))
          (when (buffer-live-p export-buffer) (kill-buffer export-buffer))
          (delete-directory directory t)))
-     '("# 日本語\n\n\n## Subtitle\n" "# 日本語\n\n\n## Subtitle\n"))))
+     '("# 日本語\n\n\n## Subtitle\n" "# 日本語\n\n\n## Subtitle\n" t "" 0))))
 
 (cort-deftest ox-deck-test-subtree
   '((:equal
