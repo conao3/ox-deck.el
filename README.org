@@ -70,6 +70,21 @@ Once installed, ox-deck integrates with Org's export dispatcher. Press =C-c C-e=
 
 The exporter converts first-level Org headlines into Deck slide separators (=---=), making it easy to structure your presentation.
 
+Nested headlines become Markdown headings within the same slide. An Org
+horizontal rule becomes a thematic break within the slide. Enable a table
+of contents with =#+OPTIONS: toc:t=.
+
+Put a Markdown export block at the beginning of the document to pass
+YAML frontmatter to Deck.
+
+#+begin_src org
+,#+begin_export md
+---
+title: "Demo: 日本語"
+---
+,#+end_export
+#+end_src
+
 * Contributing
 
 Contributions are welcome. Please feel free to submit issues and pull requests on GitHub.

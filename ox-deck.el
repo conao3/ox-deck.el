@@ -30,7 +30,7 @@
 
 (require 'ox-gfm)
 
-(defgroup org-export-deckmd nil
+(defgroup ox-deck nil
   "Export markdown for deck from `org-mode' document.
 deck: https://github.com/k1LoW/deck"
   :group 'convenience
@@ -40,39 +40,115 @@ deck: https://github.com/k1LoW/deck"
   :menu-entry
   '(?d "Export to Deck Flavored Markdown"
        ((?D "To temporary buffer"
-            (lambda (a s v b) (org-deck-export-as-markdown a s v)))
-        (?d "To file" (lambda (a s v b) (org-deck-export-to-markdown a s v)))
+            (lambda (a s v b) (org-deck-export-as-markdown a s v b)))
+        (?d "To file" (lambda (a s v b) (org-deck-export-to-markdown a s v b)))
         (?o "To file and open"
             (lambda (a s v b)
-              (if a (org-deck-export-to-markdown t s v)
-                (org-open-file (org-deck-export-to-markdown nil s v)))))))
+              (if a (org-deck-export-to-markdown t s v b)
+                (org-open-file (org-deck-export-to-markdown nil s v b)))))))
+  :options-alist '((:with-toc nil "toc" nil))
   :translate-alist
-  '((headline . org-deck-headline)))
+  '((code . ox-deck--verbatim)
+    (example-block . ox-deck--code-block)
+    (headline . org-deck-headline)
+    (horizontal-rule . ox-deck--horizontal-rule)
+    (inner-template . ox-deck--inner-template)
+    (src-block . ox-deck--code-block)
+    (table . ox-deck--table)
+    (verbatim . ox-deck--verbatim))
+  :filters-alist '((:filter-final-output . ox-deck--final-newline)))
 
 
 ;;; Transform functions
 
 (defun org-deck-headline (headline contents info)
-  "Make HEADLINE string.
-CONTENTS is the headline contents.
-INFO is a plist used as a communication channel."
-  (let ((level (org-export-get-relative-level headline info))
-        (title (org-export-data (org-element-property :title headline) info)))
-    (if (= level 1)
-        (mapconcat #'identity
-                   (list "---"
-                         ""
-                         (format "# %s" title)
-                         ""
-                         contents)
-                   "\n")
-      (org-gfm-headline headline contents info))))
+  "Transcode HEADLINE and CONTENTS using export options in INFO."
+  (if (= 1 (org-export-get-relative-level headline info))
+      (let* ((slide-info (org-combine-plists info '(:md-headline-style atx
+                                                   :md-toplevel-hlevel 1)))
+             (output (org-md-headline headline contents slide-info)))
+        (plist-put info :internal-references
+                   (plist-get slide-info :internal-references))
+        (when output (concat "---\n\n" (string-remove-prefix "\n" output))))
+    (org-md-headline headline contents info)))
+
+(defun ox-deck--inner-template (contents info)
+  "Format slide CONTENTS and apply the GFM options in INFO."
+  (let* ((body (string-trim-left contents))
+         (first (car (org-element-contents (plist-get info :parse-tree))))
+         (preamble (and (eq (org-element-type first) 'section)
+                        (string-trim-left (or (org-export-data first info) ""))))
+         (frontmatter-end
+          (and preamble (string-prefix-p "---\n" preamble)
+               (string-match "^---$" preamble 4)
+               (match-end 0)))
+         (slides (if frontmatter-end
+                     (string-trim-left (substring body frontmatter-end))
+                   body)))
+    (concat (and frontmatter-end
+                 (concat (string-trim-right (substring body 0 frontmatter-end))
+                         "\n\n"))
+            (org-gfm-inner-template
+             (if (plist-get info :with-toc)
+                 slides
+               (string-remove-prefix "---\n\n" slides))
+             info))))
+
+(defun ox-deck--horizontal-rule (_rule _contents _info)
+  "Render a thematic break within a slide."
+  "***")
+
+(defun ox-deck--table (table contents info)
+  "Transcode TABLE and CONTENTS using export options in INFO."
+  (let* ((rows (org-element-map table 'table-row #'identity info))
+         (output (org-gfm-table table contents info)))
+    (if (and (cdr rows)
+             (not (eq (org-element-property :type (cadr rows)) 'rule)))
+        (let ((columns (cdr (org-export-table-dimensions table info))))
+          (concat "|" (apply #'concat (make-list columns "     |")) "\n"
+                  "|" (apply #'concat (make-list columns " --- |")) "\n"
+                  output))
+      output)))
+
+(defun ox-deck--backticks (text minimum)
+  "Return a backtick run longer than any in TEXT, with length at least MINIMUM."
+  (let ((position 0)
+        (width minimum))
+    (while (string-match "`+" text position)
+      (setq position (match-end 0)
+            width (max width (1+ (- position (match-beginning 0))))))
+    (make-string width ?`)))
+
+(defun ox-deck--code-block (block _contents info)
+  "Transcode source or example BLOCK using export options in INFO."
+  (let* ((code (org-export-format-code-default block info))
+         (fence (ox-deck--backticks code 3)))
+    (concat fence (org-element-property :language block) "\n"
+            code fence)))
+
+(defun ox-deck--verbatim (object _contents _info)
+  "Transcode an inline code or verbatim OBJECT."
+  (let* ((value (org-element-property :value object))
+         (fence (ox-deck--backticks value 1))
+         (padding (if (or (string-prefix-p "`" value)
+                          (string-suffix-p "`" value)
+                          (and (string-prefix-p " " value)
+                               (string-suffix-p " " value)
+                               (string-match-p "[^ ]" value)))
+                      " " "")))
+    (concat fence padding value padding fence)))
+
+(defun ox-deck--final-newline (output _backend _info)
+  "Ensure nonempty OUTPUT has a final newline in buffers and files."
+  (if (or (string-empty-p output) (string-suffix-p "\n" output))
+      output
+    (concat output "\n")))
 
 
 ;;; Frontend
 
 ;;;###autoload
-(defun org-deck-export-as-markdown (&optional async subtreep visible-only)
+(defun org-deck-export-as-markdown (&optional async subtreep visible-only body-only)
   "Export current buffer to a Deck Flavored Markdown buffer.
 
 If narrowing is active in the current buffer, only export its
@@ -91,12 +167,14 @@ first.
 When optional argument VISIBLE-ONLY is non-nil, don't export
 contents of hidden elements.
 
-Export is done in a buffer named \"*Org DeckMd Export*\", which will
+When optional argument BODY-ONLY is non-nil, export only the body.
+
+Export is done in a buffer named \"*Org DeckMD Export*\", which will
 be displayed when `org-export-show-temporary-export-buffer' is
 non-nil."
   (interactive)
   (org-export-to-buffer 'deckmd "*Org DeckMD Export*"
-    async subtreep visible-only nil nil (lambda () (text-mode))))
+    async subtreep visible-only body-only nil #'text-mode))
 
 ;;;###autoload
 (defun org-deck-convert-region-to-md ()
@@ -108,7 +186,7 @@ this command to convert it."
   (org-export-replace-region-by 'deckmd))
 
 ;;;###autoload
-(defun org-deck-export-to-markdown (&optional async subtreep visible-only)
+(defun org-deck-export-to-markdown (&optional async subtreep visible-only body-only)
   "Export current buffer to a Deck Flavored Markdown file.
 
 If narrowing is active in the current buffer, only export its
@@ -127,10 +205,12 @@ first.
 When optional argument VISIBLE-ONLY is non-nil, don't export
 contents of hidden elements.
 
+When optional argument BODY-ONLY is non-nil, export only the body.
+
 Return output file's name."
   (interactive)
   (let ((outfile (org-export-output-file-name ".md" subtreep)))
-    (org-export-to-file 'deckmd outfile async subtreep visible-only)))
+    (org-export-to-file 'deckmd outfile async subtreep visible-only body-only)))
 
 ;;;###autoload
 (defun org-deck-publish-to-markdown (plist filename pub-dir)

@@ -28,7 +28,103 @@
 (require 'cort)
 (require 'ox-deck)
 
+(cort-deftest ox-deck-test-slide-boundaries
+  '((:equal
+     (org-export-string-as "* First\n* \n** Child\n* Last\n" 'deckmd)
+     "# First\n\n---\n\n# \n\n\n## Child\n\n---\n\n# Last\n")))
 
-;; (provide 'ox-deck-tests)
+(cort-deftest ox-deck-test-preamble
+  '((:equal
+     (org-export-string-as "Opening paragraph.\n\n* First slide\n" 'deckmd)
+     "Opening paragraph.\n\n---\n\n# First slide\n")))
+
+(cort-deftest ox-deck-test-frontmatter
+  '((:equal
+     (org-export-string-as
+      "#+begin_export md\n---\n\ntitle: \"日本語: Deck\"\n---\n#+end_export\n\n* First\n* Second\n"
+      'deckmd)
+     "---\n\ntitle: \"日本語: Deck\"\n---\n\n# First\n\n---\n\n# Second\n")))
+
+(cort-deftest ox-deck-test-toc-links
+  '((:equal
+     (let* ((output
+             (org-export-string-as
+              "#+OPTIONS: toc:t\n#+begin_export md\n---\ntitle: Demo\n---\n#+end_export\n\n* First\n** Child\n"
+              'deckmd))
+            (start 0)
+            links)
+       (while (string-match "](#\\([^)]*\\))" output start)
+         (push (match-string 1 output) links)
+         (setq start (match-end 0)))
+       (list (string-prefix-p "---\ntitle: Demo\n---\n\n- [First]" output)
+             (length links)
+             (seq-every-p
+              (lambda (id)
+                (string-search (format "<a id=\"%s\"></a>" id) output))
+              links)))
+     '(t 2 t))))
+
+(cort-deftest ox-deck-test-fences-and-thematic-break
+  '((:equal
+     (org-export-string-as
+      "* Code: \"日本語\", =a``b=, `literal`\n\n#+begin_src text\n---\n```\nliteral\n#+end_src\n\n-----\n"
+      'deckmd)
+     "# Code: \"日本語\", ```a``b```, \\`literal\\`\n\n````text\n---\n```\nliteral\n````\n\n***\n")))
+
+(cort-deftest ox-deck-test-content
+  '((:equal
+     (let ((output
+            (org-export-string-as
+             "* Content\n- parent\n  - child\n\n[[file:sample.png]]\n\n| Name | Value |\n|------+-------|\n| 雪 | 42 |\n\n| x | 1 |\n| y | 2 |\n"
+             'deckmd)))
+       (mapcar (lambda (pattern) (and (string-match-p pattern output) t))
+               '("^- +parent\n +-[ \t]+child$"
+                 "^!\\[img\\](sample\\.png)$"
+                 "^| Name +| Value +|\n|[- ]+|[- ]+|\n| 雪 +| 42 +|$"
+                 "^| +| +|\n| --- | --- |\n| x +| 1 +|\n| y +| 2 +|$")))
+     '(t t t t))))
+
+(cort-deftest ox-deck-test-export-entry-points
+  '((:equal
+     (let ((directory (make-temp-file "ox-deck-test-" t))
+           (org-export-show-temporary-export-buffer nil)
+           export-buffer)
+       (unwind-protect
+           (with-temp-buffer
+             (org-mode)
+             (setq default-directory (file-name-as-directory directory)
+                   buffer-file-name (expand-file-name "slides.org" directory)
+                   buffer-file-coding-system 'utf-8-unix)
+             (insert "* 日本語\n** Subtitle\n")
+             (setq export-buffer (org-deck-export-as-markdown))
+             (let ((output (org-deck-export-to-markdown)))
+               (list (with-current-buffer export-buffer (buffer-string))
+                     (with-temp-buffer
+                       (insert-file-contents output)
+                       (buffer-string)))))
+         (when (buffer-live-p export-buffer) (kill-buffer export-buffer))
+         (delete-directory directory t)))
+     '("# 日本語\n\n\n## Subtitle\n" "# 日本語\n\n\n## Subtitle\n"))))
+
+(cort-deftest ox-deck-test-subtree
+  '((:equal
+     (with-temp-buffer
+       (org-mode)
+       (insert "* Outer\n** First\n*** Child\n** Second\n* Later\n")
+       (goto-char (point-min))
+       (org-export-as 'deckmd t))
+     "# First\n\n\n## Child\n\n---\n\n# Second\n")))
+
+(cort-deftest ox-deck-test-reregister-backend
+  '((:equal
+     (progn
+       (load "ox-deck" nil t)
+       (list (seq-count (lambda (backend)
+                          (eq (org-export-backend-name backend) 'deckmd))
+                        org-export-registered-backends)
+             (mapcar #'car
+                     (nth 2 (org-export-backend-menu
+                             (org-export-get-backend 'deckmd))))))
+     '(1 (?D ?d ?o)))))
 
 ;;; ox-deck-tests.el ends here
