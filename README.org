@@ -72,10 +72,26 @@ The exporter converts first-level Org headlines into Deck slide separators (=---
 
 Nested headlines become Markdown headings within the same slide. An Org
 horizontal rule becomes a thematic break within the slide. Enable a table
-of contents with =#+OPTIONS: toc:t=.
+of contents with =#+OPTIONS: toc:t=. Links to headings work without a table
+of contents. Set a heading's =CUSTOM_ID= to give it a stable link target.
 
-Put a Markdown export block at the beginning of the document to pass
-YAML frontmatter to Deck.
+** Title slide
+
+Set =deck-title:t= to turn the Org export title into a separate first
+slide. Without this option, the title is not added to the deck. Any
+opening text or table of contents starts on the next slide.
+
+#+begin_src org
+,#+title: A short demo
+,#+options: deck-title:t
+,* First topic
+#+end_src
+
+** YAML frontmatter
+
+Put both =---= delimiters in the same leading Markdown export block to
+pass YAML frontmatter to Deck. Frontmatter stays above the title slide,
+table of contents, and regular slides.
 
 #+begin_src org
 ,#+begin_export md

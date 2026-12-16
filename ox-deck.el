@@ -47,7 +47,9 @@ deck: https://github.com/k1LoW/deck"
             (lambda (a s v b)
               (if a (org-deck-export-to-markdown t s v b)
                 (org-open-file (org-deck-export-to-markdown nil s v b)))))))
-  :options-alist '((:with-toc nil "toc" nil))
+  :options-alist '((:with-toc nil "toc" nil)
+                   (:deck-title-slide nil "deck-title" nil)
+                   (:deck-fuzzy-targets nil nil nil))
   :translate-alist
   '((code . ox-deck--verbatim)
     (example-block . ox-deck--code-block)
@@ -75,10 +77,39 @@ deck: https://github.com/k1LoW/deck"
       (plist-put info :internal-references
                  (plist-get headline-info :internal-references)))
     (when output
+      (when (and (string-prefix-p "\n" output)
+                 (not (string-prefix-p "\n<a id=\"" output))
+                 (or (org-element-property :CUSTOM_ID headline)
+                     (gethash headline (ox-deck--fuzzy-targets info))))
+        (setq output
+              (concat "\n<a id=\""
+                      (or (org-element-property :CUSTOM_ID headline)
+                          (org-export-get-reference headline info))
+                      "\"></a>\n" output)))
       (setq output (ox-deck--escape-heading-hashes output))
       (if slidep
           (concat "---\n\n" (string-remove-prefix "\n" output))
         output))))
+
+(defun ox-deck--fuzzy-targets (info)
+  "Return the table of headings targeted by fuzzy links in INFO."
+  (or (plist-get info :deck-fuzzy-targets)
+      (let ((targets (make-hash-table :test #'eq)))
+        (org-element-map
+            (list (plist-get info :parse-tree)
+                  (and (plist-get info :deck-title-slide) (plist-get info :title)))
+            'link
+          (lambda (link)
+            (when (equal (org-element-property :type link) "fuzzy")
+              (let ((target
+                     (condition-case nil
+                         (org-export-resolve-fuzzy-link link info)
+                       (org-link-broken nil))))
+                (when (eq (org-element-type target) 'headline)
+                  (puthash target t targets)))))
+          info)
+        (plist-put info :deck-fuzzy-targets targets)
+        targets)))
 
 (defun ox-deck--escape-heading-hashes (output)
   "Protect literal trailing hashes in the ATX heading in OUTPUT."
@@ -90,27 +121,57 @@ deck: https://github.com/k1LoW/deck"
       (replace-match (concat "\\" (match-string 1 output)) t t output 1)
     output))
 
+(defun ox-deck--first-preamble-element (section info)
+  "Return the first nonempty export of an element in SECTION with INFO."
+  (catch 'exported
+    (dolist (element (org-element-contents section))
+      (let ((text (string-trim-left (or (org-export-data element info) ""))))
+        (unless (string-empty-p text)
+          (throw 'exported text))))))
+
+(defun ox-deck--title-slide (info)
+  "Return the optional title slide from INFO, or nil."
+  (when (plist-get info :deck-title-slide)
+    (let ((title (string-trim
+                  (or (org-export-data (plist-get info :title) info) ""))))
+      (unless (string-empty-p title)
+        (string-trim
+         (ox-deck--escape-heading-hashes
+          (concat "\n# " (replace-regexp-in-string "[ \t]*\n[ \t]*" " " title)
+                  "\n\n")))))))
+
 (defun ox-deck--inner-template (contents info)
   "Format slide CONTENTS and apply the GFM options in INFO."
   (let* ((body (string-trim-left contents))
-         (first (car (org-element-contents (plist-get info :parse-tree))))
-         (preamble (and (eq (org-element-type first) 'section)
-                        (string-trim-left (or (org-export-data first info) ""))))
+         (section (car (org-element-contents (plist-get info :parse-tree))))
+         (preamble (and (eq (org-element-type section) 'section)
+                        (string-trim-left (or (org-export-data section info) ""))))
+         (first (and preamble (string-prefix-p "---\n" preamble)
+                     (ox-deck--first-preamble-element section info)))
          (frontmatter-end
-          (and preamble (string-prefix-p "---\n" preamble)
-               (string-match "^---$" preamble 4)
-               (match-end 0)))
-         (slides (if frontmatter-end
-                     (string-trim-left (substring body frontmatter-end))
-                   body)))
-    (concat (and frontmatter-end
-                 (concat (string-trim-right (substring body 0 frontmatter-end))
-                         "\n\n"))
-            (org-gfm-inner-template
-             (if (plist-get info :with-toc)
-                 slides
-               (string-remove-prefix "---\n\n" slides))
-             info))))
+          (and first (string-prefix-p "---\n" first)
+               (string-match "^---$" first 4)
+               (let* ((end (match-end 0))
+                      (frontmatter (substring first 0 end)))
+                 (and (string-prefix-p frontmatter preamble)
+                      (string-prefix-p frontmatter body)
+                      end))))
+         (slide-body (if frontmatter-end
+                         (string-trim-left (substring body frontmatter-end))
+                       body))
+         (preamble-text (if frontmatter-end
+                            (substring preamble frontmatter-end)
+                          preamble))
+         (slides (org-gfm-inner-template
+                  (if (or (org-string-nw-p preamble-text) (plist-get info :with-toc))
+                      slide-body
+                    (string-remove-prefix "---\n\n" slide-body))
+                  info))
+         (title-slide (ox-deck--title-slide info)))
+    (concat (and frontmatter-end (concat (substring body 0 frontmatter-end) "\n\n"))
+            title-slide
+            (and title-slide (not (string-empty-p slides)) "\n\n---\n\n")
+            slides)))
 
 (defun ox-deck--horizontal-rule (_rule _contents _info)
   "Render a thematic break within a slide."

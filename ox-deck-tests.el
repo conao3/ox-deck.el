@@ -45,6 +45,90 @@
       'deckmd)
      "---\n\ntitle: \"日本語: Deck\"\n---\n\n# First\n\n---\n\n# Second\n")))
 
+(cort-deftest ox-deck-test-preamble-raw-rules
+  '((:equal
+     (org-export-string-as
+      (concat "#+OPTIONS: toc:t\n"
+              "#+begin_export md\n---\n#+end_export\n\nOpening.\n\n"
+              "#+begin_export md\n---\n#+end_export\n\n"
+              "* Slide\n:PROPERTIES:\n:CUSTOM_ID: slide\n:END:\n")
+      'deckmd)
+     "- [Slide](#slide)\n\n---\n\nOpening.\n\n---\n\n---\n\n<a id=\"slide\"></a>\n\n# Slide\n")))
+
+(cort-deftest ox-deck-test-preamble-after-frontmatter
+  '((:equal
+     (org-export-string-as
+      "#+begin_export md\n---\ntitle: Demo\n---\n#+end_export\n\nOpening.\n\n* Slide\n"
+      'deckmd)
+     "---\ntitle: Demo\n---\n\nOpening.\n\n---\n\n# Slide\n")))
+
+(cort-deftest ox-deck-test-local-heading-links
+  '((:equal
+     (let* ((output
+             (org-export-string-as
+              (concat "* First\n[[*Last][Forward]] and [[#child][Nested]].\n"
+                      "** Child #\n:PROPERTIES:\n:CUSTOM_ID: child\n:END:\n"
+                      "* Last\n[[First][Backward]].\n"
+                      "* Unlinked\n")
+              'deckmd))
+            (forward (and (string-match "\\[Forward\\](#\\([^)]*\\))" output)
+                          (match-string 1 output)))
+            (backward (and (string-match "\\[Backward\\](#\\([^)]*\\))" output)
+                           (match-string 1 output))))
+       (list (and forward (string-search (format "<a id=\"%s\"></a>\n\n# Last" forward)
+                                         output) t)
+             (and backward (string-prefix-p
+                            (format "<a id=\"%s\"></a>\n\n# First" backward)
+                            output))
+             (and (string-search "[Nested](#child)" output)
+                  (string-search "<a id=\"child\"></a>\n\n## Child \\#" output) t)
+             (string-suffix-p "\n---\n\n# Unlinked\n" output)))
+     '(t t t t))))
+
+(cort-deftest ox-deck-test-custom-id-without-local-link
+  '((:equal
+     (org-export-string-as
+      "* Stable\n:PROPERTIES:\n:CUSTOM_ID: stable\n:END:\n"
+      'deckmd)
+     "<a id=\"stable\"></a>\n\n# Stable\n")))
+
+(cort-deftest ox-deck-test-title-slide
+  '((:equal
+     (let ((document "#+TITLE: *日本語* #\n%s\nOpening.\n\n* Slide\n"))
+       (mapcar (lambda (option)
+                 (org-export-string-as (format document option) 'deckmd))
+               '("#+OPTIONS: deck-title:t" "#+OPTIONS: deck-title:nil" "")))
+     '("# **日本語** \\#\n\n---\n\nOpening.\n\n---\n\n# Slide\n"
+       "Opening.\n\n---\n\n# Slide\n"
+       "Opening.\n\n---\n\n# Slide\n"))
+    (:equal
+     (org-export-string-as "#+TITLE: Cover\n#+OPTIONS: deck-title:t\n" 'deckmd)
+     "# Cover\n")
+    (:equal
+     (org-export-string-as "#+OPTIONS: deck-title:t\n* Slide\n" 'deckmd)
+     "# Slide\n")))
+
+(cort-deftest ox-deck-test-title-slide-link
+  '((:equal
+     (let ((output (org-export-string-as
+                    "#+TITLE: [[*Slide][Jump]]\n#+OPTIONS: deck-title:t\n* Slide\n"
+                    'deckmd)))
+       (and (eq 0 (string-match "# \\[Jump\\](#\\([^)]*\\))" output))
+            (string-suffix-p
+             (format "\n---\n\n<a id=\"%s\"></a>\n\n# Slide\n"
+                     (match-string 1 output))
+             output)))
+     t)))
+
+(cort-deftest ox-deck-test-title-slide-with-frontmatter-and-toc
+  '((:equal
+     (org-export-string-as
+      (concat "#+TITLE: Cover\n#+OPTIONS: deck-title:t toc:t\n"
+              "#+begin_export md\n---\ntitle: Metadata\n---\n#+end_export\n\n"
+              "* Slide\n:PROPERTIES:\n:CUSTOM_ID: slide\n:END:\n")
+      'deckmd)
+     "---\ntitle: Metadata\n---\n\n# Cover\n\n---\n\n- [Slide](#slide)\n\n---\n\n<a id=\"slide\"></a>\n\n# Slide\n")))
+
 (cort-deftest ox-deck-test-toc-links
   '((:equal
      (let* ((output
