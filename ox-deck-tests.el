@@ -182,6 +182,45 @@
       'deckmd)
      "# Table\n\n| Name | V |\n|---- |--- |\n| x    | 1 |\n")))
 
+(cort-deftest ox-deck-test-unicode-text
+  '((:equal
+     (org-export-string-as
+      "#+OPTIONS: ':t\n* A --- b...\n1--2 \"q\" co\\-op \\alpha \\ast \\lt\n\n---\n"
+      'deckmd)
+     "# A \u2014 b\u2026\n\n1\u20132 \u201cq\u201d co\u00adop \u03b1 \\* \\<\n\n\u2014\n")
+    (:equal
+     (let ((output (org-export-string-as
+                    "* A\n<2024-01-01 Mon>--<2024-01-02 Tue>\n" 'deckmd)))
+       (list (and (string-search "\\<2024-01-01 Mon\\>\u2013\\<2024-01-02 Tue\\>" output) t)
+             (string-search "&" output)))
+     '(t nil))
+    (:equal
+     (org-export-string-as "* T\n| a \\vert b | c |\n|---+---|\n| d | e |\n" 'deckmd)
+     "# T\n\n| a \\| b | c |\n|------ |--- |\n| d      | e |\n")))
+
+(cort-deftest ox-deck-test-literal-hyphen-lines
+  '((:equal
+     (org-export-string-as "#+OPTIONS: -:nil\n* A\n---\n\na---b\n" 'deckmd)
+     "# A\n\n\\---\n\na---b\n")
+    (:equal
+     (org-export-string-as "#+OPTIONS: -:nil \\n:t\n* A\nfoo\n--\nbar\n" 'deckmd)
+     "# A\n\nfoo  \n\\--  \nbar\n")))
+
+(cort-deftest ox-deck-test-column-groups
+  '((:equal
+     (org-export-string-as
+      "* T\n| / | <> | < |\n| a | b | c |\n|---+---+---|\n| d | e | f |\n"
+      'deckmd)
+     "# T\n\n| a | b | c |\n|--- |--- |--- |\n| d | e | f |\n")))
+
+(cort-deftest ox-deck-test-file-destinations
+  '((:equal
+     (org-export-string-as
+      (concat "* A\n#+CAPTION: say \"hi\"\n[[file:a b.png]]\n\n[[file:a(1.png]]\n\n"
+              "[[file:a.png]]\n\n[[file:a b.txt][x]] [[https://e.com/a_(b)][y]]\n")
+      'deckmd)
+     "# A\n\n![img](<a b.png> \"say \\\"hi\\\"\")\n\n![img](<a(1.png>)\n\n![img](a.png)\n\n[x](<a b.txt>) [y](https://e.com/a_(b))\n")))
+
 (cort-deftest ox-deck-test-export-entry-points
   '((:equal
      (let ((directory (make-temp-file "ox-deck-test-" t))

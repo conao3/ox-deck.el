@@ -52,12 +52,17 @@ deck: https://github.com/k1LoW/deck"
                    (:deck-fuzzy-targets nil nil nil))
   :translate-alist
   '((code . ox-deck--verbatim)
+    (entity . ox-deck--entity)
     (example-block . ox-deck--code-block)
     (headline . org-deck-headline)
     (horizontal-rule . ox-deck--horizontal-rule)
     (inner-template . ox-deck--inner-template)
+    (link . ox-deck--link)
+    (plain-text . ox-deck--plain-text)
     (src-block . ox-deck--code-block)
     (table . ox-deck--table)
+    (table-cell . ox-deck--table-cell)
+    (timestamp . ox-deck--timestamp)
     (verbatim . ox-deck--verbatim))
   :filters-alist '((:filter-parse-tree . ox-deck--trim-table-rules)
                    (:filter-final-output . ox-deck--final-newline)))
@@ -200,6 +205,78 @@ deck: https://github.com/k1LoW/deck"
                       "|" (apply #'concat (make-list columns " --- |")) "\n"
                       output))
           output)))))
+
+(defconst ox-deck--special-strings
+  '(("\\\\-" . "\u00ad")
+    ("---\\([^-]\\)" . "\u2014\\1")
+    ("--\\([^-]\\)" . "\u2013\\1")
+    ("\\.\\.\\." . "\u2026"))
+  "Alist of Org special string regexps and their Unicode replacements.
+Deck shows HTML character references as literal text.")
+
+(defun ox-deck--plain-text (text info)
+  "Transcode TEXT using export options in INFO."
+  (let ((output text))
+    (when (plist-get info :with-smart-quotes)
+      (setq output (org-export-activate-smart-quotes output :utf-8 info text)))
+    (when (plist-get info :with-special-strings)
+      (pcase-dolist (`(,regexp . ,replacement) ox-deck--special-strings)
+        (setq output (replace-regexp-in-string regexp replacement output t))))
+    ;; A line of literal hyphens is a slide separator or a heading underline.
+    (replace-regexp-in-string
+     "^[ \t]*\\(-\\)-+[ \t]*$" "\\\\-"
+     (org-md-plain-text
+      output
+      (org-combine-plists
+       info '(:with-smart-quotes nil :with-special-strings nil)))
+     t nil 1)))
+
+(defun ox-deck--entity (entity _contents _info)
+  "Transcode ENTITY to Unicode, escaping Markdown punctuation."
+  (replace-regexp-in-string "[!-/:-@[-`{-~]" "\\\\\\&"
+                            (org-element-property :utf-8 entity)))
+
+(defun ox-deck--timestamp (timestamp contents info)
+  "Transcode TIMESTAMP and CONTENTS using export options in INFO."
+  (let ((output (org-html-timestamp timestamp contents info)))
+    (pcase-dolist (`(,regexp . ,replacement)
+                   '(("&lt;" . "\\<") ("&gt;" . "\\>")
+                     ("&#x2013;\\|&ndash;" . "\u2013")))
+      (setq output (replace-regexp-in-string regexp replacement output t t)))
+    output))
+
+(defun ox-deck--link (link description info)
+  "Transcode LINK with DESCRIPTION using export options in INFO.
+Enclose file destinations with spaces or parentheses in angle brackets."
+  (let* ((output (org-md-link link description info))
+         (imagep (org-export-inline-image-p link org-html-inline-image-rules))
+         (caption (and imagep
+                       (org-string-nw-p
+                        (org-export-data
+                         (org-export-get-caption
+                          (org-element-parent-element link))
+                         info))))
+         (prefix (if imagep "![img](" (format "[%s](" description)))
+         (suffix (if caption (format " \"%s\")" caption) ")")))
+    (if (and (or imagep description)
+             (equal (org-element-property :type link) "file")
+             (string-prefix-p prefix output)
+             (string-suffix-p suffix output))
+        (let ((path (substring output (length prefix) (- (length suffix)))))
+          (concat prefix
+                  (if (string-match-p "[ \t()]" path) (format "<%s>" path) path)
+                  (if caption
+                      (format " \"%s\")" (string-replace "\"" "\\\"" caption))
+                    ")")))
+      output)))
+
+(defun ox-deck--table-cell (cell contents info)
+  "Transcode table CELL and CONTENTS using export options in INFO.
+Only the first exported column opens the row with a delimiter."
+  (let ((output (org-gfm-table-cell cell contents info)))
+    (if (zerop (cdr (org-export-table-cell-address cell info)))
+        output
+      (string-remove-prefix "|" output))))
 
 (defun ox-deck--backticks (text minimum)
   "Return a backtick run longer than any in TEXT, with length at least MINIMUM."
