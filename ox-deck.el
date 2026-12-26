@@ -208,8 +208,8 @@ deck: https://github.com/k1LoW/deck"
 
 (defconst ox-deck--special-strings
   '(("\\\\-" . "\u00ad")
-    ("---\\([^-]\\)" . "\u2014\\1")
-    ("--\\([^-]\\)" . "\u2013\\1")
+    ("---\\([^-]\\|\\'\\)" . "\u2014\\1")
+    ("--\\([^-]\\|\\'\\)" . "\u2013\\1")
     ("\\.\\.\\." . "\u2026"))
   "Alist of Org special string regexps and their Unicode replacements.
 Deck shows HTML character references as literal text.")

@@ -198,6 +198,16 @@
      (org-export-string-as "* T\n| a \\vert b | c |\n|---+---|\n| d | e |\n" 'deckmd)
      "# T\n\n| a \\| b | c |\n|------ |--- |\n| d      | e |\n")))
 
+(cort-deftest ox-deck-test-trailing-dashes
+  '((:equal
+     (mapcar (lambda (document) (org-export-string-as document 'deckmd))
+             '("* A---\nA---\n" "* A--\nA--\n" "* A----\nA----\n"
+               "* A\na---*b* c--/d/\n"
+               "* A =b---=\n" "#+OPTIONS: -:nil\n* A---\nA--\n"))
+     '("# A\u2014\n\nA\u2014\n" "# A\u2013\n\nA\u2013\n" "# A-\u2014\n\nA-\u2014\n"
+       "# A\n\na\u2014**b** c\u2013*d*\n"
+       "# A `b---`\n" "# A---\n\nA--\n"))))
+
 (cort-deftest ox-deck-test-literal-hyphen-lines
   '((:equal
      (org-export-string-as "#+OPTIONS: -:nil\n* A\n---\n\na---b\n" 'deckmd)
