@@ -1,0 +1,43 @@
+{
+  "base": "1d8efa7a20546ce46cef408149572fddba0b4311",
+  "environment": "Codex Cloud Debian 13, Emacs 30.1, Org 9.7.11",
+  "dependencies": {
+    "cort.el": "8c32160e9462d5214a5c2b9526a1b1c6bed13985",
+    "ansi": "584be727097c9e34638d8c6161560de60202fb18",
+    "ox-gfm": "4f774f13d34b3db9ea4ddb0b1edc070b1526ccbb"
+  },
+  "command": "/tmp/deck/emacs -l ox-deck-tests.el -f cort-test-run",
+  "launcher": "emacs -Q --batch -L /tmp/deck/ox-gfm -L /tmp/deck/cort.el -L /tmp/deck/ansi -L .",
+  "scope": "Fresh processes including startup and source loading. Keg unavailable, build excluded.",
+  "runs": 10,
+  "tests_per_run": 27,
+  "passed_per_run": 27,
+  "exit_codes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "observed_flakes": 0,
+  "wall_ns": [
+    860975117,
+    1357336240,
+    990339782,
+    895922567,
+    1081282130,
+    1031924792,
+    996005679,
+    1254540893,
+    1476980436,
+    1470131705
+  ],
+  "median_ns": 1056603461.0,
+  "min_ns": 860975117,
+  "max_ns": 1476980436
+}

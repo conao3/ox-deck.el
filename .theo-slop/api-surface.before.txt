@@ -1,0 +1,16 @@
+Feature ox-deck
+Customization group ox-deck
+Org export backend deckmd derived from gfm
+Dispatcher d D temporary buffer, d d .md file, d o .md file and synchronous open
+Options toc (:with-toc, default nil), deck-title (:deck-title-slide, default nil)
+
+Interactive autoloads
+(org-deck-export-as-markdown &optional async subtreep visible-only body-only)
+(org-deck-convert-region-to-md)
+(org-deck-export-to-markdown &optional async subtreep visible-only body-only)
+
+Publishing autoload
+(org-deck-publish-to-markdown plist filename pub-dir)
+
+Headline transcoder
+(org-deck-headline headline contents info)

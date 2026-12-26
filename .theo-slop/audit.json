@@ -1,0 +1,33 @@
+{
+  "base": "1d8efa7a20546ce46cef408149572fddba0b4311",
+  "stage": 1,
+  "scope": ["ox-deck.el", "ox-deck-tests.el", ".dir-locals.el", "Keg", "Makefile", ".github/workflows/test.yml", ".github/workflows/actions.lock"],
+  "counts": {
+    "cannot_fail_tests": 0,
+    "redundant_wrappers": 0,
+    "comments_repeating_code": 0,
+    "dead_legacy_paths": 0,
+    "duplicate_logic": 1,
+    "slow_fixed_sleeps": 0,
+    "bugs": 1
+  },
+  "findings": [
+    {
+      "id": "D1",
+      "category": "duplicate_logic",
+      "location": "ox-deck.el:273-279",
+      "evidence": "org-gfm-table-cell at ox-gfm.el:165 computes the same column address as ox-deck--table-cell. Only output starting with a pipe can need prefix removal.",
+      "constraint": "Retain the first delimiter and remove extra column group delimiters."
+    },
+    {
+      "id": "B1",
+      "category": "bugs",
+      "location": "ox-deck.el:209-224",
+      "input": "* Hello---\nHello---\n",
+      "actual": "# Hello---\n\nHello\\u2014\n",
+      "expected": "# Hello\\u2014\n\nHello\\u2014\n",
+      "notation": "Literal backslash-u sequences denote Unicode code points.",
+      "evidence": "Both dash patterns require a following non-hyphen character. A headline ends before its newline."
+    }
+  ]
+}
