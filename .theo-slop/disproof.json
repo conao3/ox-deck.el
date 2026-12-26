@@ -1,0 +1,27 @@
+{
+  "stage": 2,
+  "base": "ff2904bda477a63ca8b7ac339d293dcc2584333f",
+  "counts": {"survived": 1, "disproved": 1, "vetoed": 0},
+  "workflow_actions_lock_needed": false,
+  "verification": {
+    "environment": "Emacs 30.1, Org 9.7.11, dependency revisions from baseline.json",
+    "cort": {"passed": 27, "failed": 0, "errored": 0}
+  },
+  "findings": [
+    {
+      "id": "D1",
+      "verdict": "disproved",
+      "location": "ox-deck.el:273-279",
+      "evidence": "ox-gfm.el:165 uses the column for width and returns only text. Grouped columns 0, 1 and 2 all started with a pipe in the trace. Deck needs the index to preserve only the first pipe. The proposed guard skips some lookups on ordinary cells but has no verified 1.5x gain."
+    },
+    {
+      "id": "B1",
+      "verdict": "survived",
+      "location": "ox-deck.el:209-224",
+      "input": "* Hello---\nHello---\n",
+      "actual": "# Hello---\n\nHello\u2014\n",
+      "expected": "# Hello\u2014\n\nHello\u2014\n",
+      "evidence": "Both patterns require a following non-hyphen. The same mismatch occurs for two hyphens and U+2013. Disabling special strings preserves both occurrences."
+    }
+  ]
+}
