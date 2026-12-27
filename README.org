@@ -1,131 +1,63 @@
-#+author: Naoya Yamashita
-
+#+author: conao3
 #+html: <p align="center"><img src="docs/assets/banner.png" alt="ox-deck.el: Export Org documents to Deck-flavored Markdown slide decks" width="880"></p>
 #+html: <p align="center"><strong>Export Org documents to Deck-flavored Markdown slide decks</strong></p>
 #+html: <p align="center"><a href="https://github.com/conao3/ox-deck.el/actions/workflows/test.yml"><img src="https://github.com/conao3/ox-deck.el/actions/workflows/test.yml/badge.svg?branch=master" alt="CI"></a> <a href="https://elispore.conao3.com/?q=repo:conao3/ox-deck.el"><img src="https://img.shields.io/static/v1?label=elispore&message=ox-deck.el&color=c96442" alt="Elispore"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/ox-deck.el" alt="License"></a> <a href="ox-deck.el"><img src="https://img.shields.io/badge/Emacs-30.1%2B-7F5AB6" alt="Emacs 30.1+"></a> <a href="https://github.com/conao3/ox-deck.el/stargazers"><img src="https://img.shields.io/github/stars/conao3/ox-deck.el?style=flat" alt="GitHub stars"></a></p>
 #+html: <p align="center"><a href="#installation">Installation</a> | <a href="#usage">Usage</a> | <a href="#license">License</a></p>
 #+html: <h1>ox-deck.el</h1>
 
-An Org-mode export backend for [[https://github.com/k1LoW/deck][Deck]], the Markdown-based presentation tool.
-
-* Overview
-
-ox-deck.el provides a custom Org export backend that converts your Org documents into Deck-flavored Markdown. This allows you to write presentations in Org-mode and export them directly to a format that Deck can render as beautiful slide decks.
-
-[[https://github.com/conao3/ox-deck.el][https://raw.githubusercontent.com/conao3/files/master/blob/ox-deck.el/ox-deck.gif]]
-
-* Features
-
-- Seamless integration with Org's export dispatcher
-- First-level headlines become slide separators
-- Full support for GitHub Flavored Markdown via ox-gfm
-- Export to buffer, file, or file with auto-open
-
-* Requirements
-
-- Emacs 30.1 or later
-- Org-mode 9.0 or later
-- [[https://github.com/larstvei/ox-gfm][ox-gfm]]
+Authoring presentations for [[https://github.com/k1LoW/deck][k1LoW/deck]] directly in Markdown separates slide content from your Org notes and outlines. =ox-deck.el= provides an Org export backend (=deckmd=, derived from =gfm=) that turns Org documents into Deck-flavored Markdown slide decks. It requires Emacs 30.1+, Org 9.0+, and =ox-gfm= 0.1+ (on MELPA).
 
 * Installation
 
-** Using leaf.el
+Install =ox-gfm= from MELPA, then install =ox-deck.el= from GitHub using =package-vc-install= or =leaf=:
 
 #+begin_src emacs-lisp
+;; Built-in package-vc
+(package-vc-install "https://github.com/conao3/ox-deck.el")
+#+end_src
+
+#+begin_src emacs-lisp
+;; With leaf
+(leaf ox-gfm :ensure t)
+
 (leaf ox-deck
-  :vc (:url "https://github.com/conao3/ox-deck.el.git")
-  :ensure t
+  :vc (:url "https://github.com/conao3/ox-deck.el")
   :after org
   :require t)
 #+end_src
 
-** Using use-package with vc
-
-#+begin_src emacs-lisp
-(use-package ox-deck
-  :vc (:url "https://github.com/conao3/ox-deck.el.git")
-  :after org)
-#+end_src
-
-** Manual Installation
-
-Clone the repository and add it to your load path:
-
-#+begin_src shell
-git clone https://github.com/conao3/ox-deck.el.git ~/.emacs.d/site-lisp/ox-deck
-#+end_src
-
-#+begin_src emacs-lisp
-(add-to-list 'load-path "~/.emacs.d/site-lisp/ox-deck")
-(require 'ox-deck)
-#+end_src
-
 * Usage
 
-Once installed, ox-deck integrates with Org's export dispatcher. Press =C-c C-e= in any Org buffer to open the export menu, then select:
+Open an Org file and invoke the Org export dispatcher (=C-c C-e=):
 
-- =d D= - Export to a temporary buffer
-- =d d= - Export to a Markdown file
-- =d o= - Export to a file and open it
+- =C-c C-e d d=: export to a Deck Markdown file.
+- =C-c C-e d D=: export to a temporary buffer.
+- =C-c C-e d o=: export to a file and open it.
 
-The exporter converts first-level Org headlines into Deck slide separators (=---=), making it easy to structure your presentation.
-
-Nested headlines become Markdown headings within the same slide. An Org
-horizontal rule becomes a thematic break within the slide. Enable a table
-of contents with =#+OPTIONS: toc:t=. Links to headings work without a table
-of contents. Set a heading's =CUSTOM_ID= to give it a stable link target.
-
-** Title slide
-
-Set =deck-title:t= to turn the Org export title into a separate first
-slide. Without this option, the title is not added to the deck. Any
-opening text or table of contents starts on the next slide.
+Level-1 Org headlines become =---= slide separators, and nested headlines become slide headings. Leading YAML frontmatter passes through via =#+begin_export md=, and =#+OPTIONS:= supports =deck-title:t=, =toc:t=, and =CUSTOM_ID= anchors:
 
 #+begin_src org
-,#+title: A short demo
-,#+options: deck-title:t
-,* First topic
-#+end_src
+,#+title: Quarterly Update
+,#+options: deck-title:t toc:nil
 
-** YAML frontmatter
-
-Put both =---= delimiters in the same leading Markdown export block to
-pass YAML frontmatter to Deck. Frontmatter stays above the title slide,
-table of contents, and regular slides.
-
-#+begin_src org
 ,#+begin_export md
 ---
-title: "Demo: 日本語"
+presentationID: "1AbCdEfGhIjKlMnOpQrStUvWxYz"
 ---
 ,#+end_export
-#+end_src
 
-* Contributing
+,* Agenda
+:PROPERTIES:
+:CUSTOM_ID: agenda
+:END:
+,** Highlights
+- Shipped v1.2
+- Reduced build time by 40%
 
-Contributions are welcome. Please feel free to submit issues and pull requests on GitHub.
-
-** Development Setup
-
-Install [[https://github.com/conao3/keg][keg]] for running tests:
-
-#+begin_src shell
-git clone https://github.com/conao3/keg ~/.keg
-export PATH="$HOME/.keg/bin:$PATH"
-#+end_src
-
-** Testing
-
-#+begin_src shell
-make test
+,* Next Steps
+- Gather feedback
 #+end_src
 
 * License
 
-GPL-3.0. See [[https://github.com/conao3/ox-deck.el/blob/master/LICENSE][LICENSE]] for details.
-
-Copyright (c) Naoya Yamashita
-
-* Author
-
-Naoya Yamashita ([[https://github.com/conao3][@conao3]])
+GPL-3.0. See [[file:LICENSE][LICENSE]] for details.
